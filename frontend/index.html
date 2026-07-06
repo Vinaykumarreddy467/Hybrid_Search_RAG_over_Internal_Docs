@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Search RAG Explorer</title>
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-glow"></span>
+                    <i data-lucide="cpu"></i>
+                    <h2>HybridRAG</h2>
+                </div>
+                <span class="version-tag">v1.0</span>
+            </div>
+
+            <div class="sidebar-scroll">
+                <!-- Database Health Status -->
+                <div class="sidebar-section">
+                    <h3 class="section-title"><i data-lucide="activity"></i> System Engine</h3>
+                    <div class="status-card">
+                        <div class="status-row">
+                            <span class="status-label">Chroma DB Status:</span>
+                            <span id="status-db" class="status-badge status-offline">Checking...</span>
+                        </div>
+                        <div class="status-row">
+                            <span class="status-label">Indexed Chunks:</span>
+                            <span id="status-chunks" class="status-val">0</span>
+                        </div>
+                        <div class="status-row">
+                            <span class="status-label">Ingested Files:</span>
+                            <span id="status-files-count" class="status-val">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- API Key Configuration -->
+                <div class="sidebar-section">
+                    <h3 class="section-title"><i data-lucide="key"></i> API Authentication</h3>
+                    <div class="form-group">
+                        <label for="hf-api-key">Hugging Face API Key</label>
+                        <div class="input-password-wrapper">
+                            <input type="password" id="hf-api-key" placeholder="hf_..." autocomplete="off">
+                            <button id="toggle-key-visibility" type="button" class="btn-icon">
+                                <i data-lucide="eye"></i>
+                            </button>
+                        </div>
+                        <p class="help-text">Used for Qwen Embeddings and router completions.</p>
+                        <button id="btn-save-key" class="btn btn-primary btn-sm btn-full mt-2">
+                            <i data-lucide="save"></i> Save API Credentials
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hybrid Search Tuning Weights -->
+                <div class="sidebar-section">
+                    <h3 class="section-title"><i data-lucide="sliders"></i> RRF Fusion Weights</h3>
+                    <div class="weight-controls">
+                        <div class="form-group">
+                            <div class="slider-header">
+                                <label for="semantic-weight">Semantic Weight (Dense)</label>
+                                <span id="semantic-weight-val" class="weight-badge">0.50</span>
+                            </div>
+                            <input type="range" id="semantic-weight" min="0" max="1" step="0.05" value="0.50">
+                        </div>
+                        <div class="form-group">
+                            <div class="slider-header">
+                                <label for="keyword-weight">Keyword Weight (Sparse)</label>
+                                <span id="keyword-weight-val" class="weight-badge">0.50</span>
+                            </div>
+                            <input type="range" id="keyword-weight" min="0" max="1" step="0.05" value="0.50">
+                        </div>
+                        <div class="form-group">
+                            <div class="slider-header">
+                                <label for="rrf-c-param">RRF Constant (c)</label>
+                                <span id="rrf-c-val" class="weight-badge">60</span>
+                            </div>
+                            <input type="range" id="rrf-c-param" min="1" max="100" step="1" value="60">
+                        </div>
+                        <div class="weight-balance-hint">
+                            <i data-lucide="info"></i>
+                            <span>Weights are auto-balanced to sum to 1.0.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Advanced Model Accordion -->
+                <div class="sidebar-section">
+                    <button class="accordion-trigger" id="btn-toggle-advanced">
+                        <span><i data-lucide="settings-2"></i> Advanced Settings</span>
+                        <i data-lucide="chevron-down" class="accordion-icon"></i>
+                    </button>
+                    <div class="accordion-content id-advanced-settings hidden">
+                        <div class="form-group mt-2">
+                            <label for="embedding-model-name">Embedding Model</label>
+                            <input type="text" id="embedding-model-name" value="Qwen/Qwen3-Embedding-8B">
+                        </div>
+                        <div class="form-group mt-2">
+                            <label for="completion-model-name">LLM Completion Model</label>
+                            <input type="text" id="completion-model-name" value="Qwen/Qwen3.6-27B:featherless-ai">
+                        </div>
+                        <div class="form-group mt-2">
+                            <label for="openai-api-base-url">Router Base URL</label>
+                            <input type="text" id="openai-api-base-url" value="https://router.huggingface.co/v1">
+                        </div>
+                        <div class="form-row mt-2">
+                            <div class="form-group col-6">
+                                <label for="chunk-size-val">Chunk Size</label>
+                                <input type="number" id="chunk-size-val" value="900" min="100" max="5000">
+                            </div>
+                            <div class="form-group col-6">
+                                <label for="chunk-overlap-val">Overlap</label>
+                                <input type="number" id="chunk-overlap-val" value="150" min="0" max="1000">
+                            </div>
+                        </div>
+                        <button id="btn-save-advanced" class="btn btn-secondary btn-sm btn-full mt-3">
+                            Save Advanced config
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Window -->
+        <main class="main-content">
+            <!-- Navigation Header -->
+            <header class="app-header">
+                <nav class="tabs-nav">
+                    <button class="tab-btn active" data-tab="tab-chat">
+                        <i data-lucide="message-square"></i>
+                        <span>RAG Study Assistant</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-sandbox">
+                        <i data-lucide="radar"></i>
+                        <span>Hybrid Search Sandbox</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-ingest">
+                        <i data-lucide="file-up"></i>
+                        <span>Document Ingestion</span>
+                    </button>
+                </nav>
+            </header>
+
+            <!-- Tab Contents -->
+            <div class="tab-container">
+                <!-- TAB 1: RAG Chat Assistant -->
+                <section id="tab-chat" class="tab-pane active">
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chat-messages-area">
+                            <div class="system-intro-card">
+                                <div class="intro-icon"><i data-lucide="sparkles"></i></div>
+                                <h2>Interactive RAG Study Assistant</h2>
+                                <p>This assistant uses a custom Reciprocal Rank Fusion (RRF) Hybrid Search to query your uploaded technical documents. Type a query below to retrieve internal context and generate responses.</p>
+                                <div class="intro-suggestions">
+                                    <div class="suggestion-item" data-query="What is MCP?">
+                                        <span>"What is MCP?"</span>
+                                        <i data-lucide="arrow-right"></i>
+                                    </div>
+                                    <div class="suggestion-item" data-query="What are the three core decorators of Model Context Protocol?">
+                                        <span>"Core MCP decorators?"</span>
+                                        <i data-lucide="arrow-right"></i>
+                                    </div>
+                                    <div class="suggestion-item" data-query="Explain how top-p and top-k control sampling.">
+                                        <span>"Sampling temperature parameters?"</span>
+                                        <i data-lucide="arrow-right"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="chat-input-wrapper">
+                            <form id="chat-form" class="chat-form">
+                                <textarea id="chat-input" placeholder="Ask a question about your internal documents..." rows="1" required></textarea>
+                                <button type="submit" id="btn-send-chat" class="btn btn-primary btn-round">
+                                    <i data-lucide="send"></i>
+                                </button>
+                            </form>
+                            <div class="chat-actions">
+                                <button id="btn-clear-chat" class="btn-text">
+                                    <i data-lucide="trash-2"></i> Clear Conversation
+                                </button>
+                                <span class="chat-indicator-text">Powered by Qwen 3.6 27B</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: Hybrid Search Sandbox -->
+                <section id="tab-sandbox" class="tab-pane">
+                    <div class="sandbox-container">
+                        <div class="sandbox-search-bar">
+                            <form id="sandbox-search-form" class="search-form">
+                                <i data-lucide="search" class="search-icon"></i>
+                                <input type="text" id="sandbox-query" placeholder="Type a search query to inspect rank fusion calculations..." required>
+                                <button type="submit" class="btn btn-primary">Analyze Query</button>
+                            </form>
+                        </div>
+
+                        <!-- Results & Analysis Details -->
+                        <div class="sandbox-results-layout">
+                            <div class="card results-table-card">
+                                <div class="card-header">
+                                    <h3><i data-lucide="list"></i> Fused Search Results</h3>
+                                    <span id="results-count-badge" class="count-badge hidden">0 hits</span>
+                                </div>
+                                <div class="table-scroll-wrapper">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>RRF Rank</th>
+                                                <th>Content Snippet</th>
+                                                <th>Semantic Rank</th>
+                                                <th>Keyword Rank</th>
+                                                <th>Combined RRF Score</th>
+                                                <th>Source File</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="sandbox-results-tbody">
+                                            <tr>
+                                                <td colspan="6" class="table-empty-state">
+                                                    <i data-lucide="radar"></i>
+                                                    <p>Enter a query above to view the fusion calculations.</p>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: Document Ingestion -->
+                <section id="tab-ingest" class="tab-pane">
+                    <div class="ingest-container">
+                        <div class="ingest-grid">
+                            <!-- Left: File Upload Zone -->
+                            <div class="card ingest-card">
+                                <div class="card-header">
+                                    <h3><i data-lucide="upload-cloud"></i> Ingest Document</h3>
+                                </div>
+                                <div class="dropzone" id="upload-dropzone">
+                                    <input type="file" id="file-input-field" accept=".txt,.md,.pdf,.docx" class="hidden-input">
+                                    <div class="dropzone-prompt">
+                                        <i data-lucide="file-text" class="dropzone-icon"></i>
+                                        <p class="dropzone-title">Drag & drop your file here</p>
+                                        <p class="dropzone-subtitle">Supports PDF, TXT, MD, DOCX</p>
+                                        <span class="btn btn-secondary btn-sm mt-3">Browse Files</span>
+                                    </div>
+                                </div>
+                                <div id="upload-progress-container" class="upload-progress-wrapper hidden">
+                                    <div class="progress-details">
+                                        <span id="upload-filename">document.pdf</span>
+                                        <span id="upload-percentage">0%</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" id="upload-progress-fill" style="width: 0%"></div>
+                                    </div>
+                                    <p id="upload-status-text" class="upload-status-sub">Uploading to Docling parser...</p>
+                                </div>
+                            </div>
+
+                            <!-- Right: Ingested Documents List -->
+                            <div class="card files-list-card">
+                                <div class="card-header">
+                                    <h3><i data-lucide="folder-open"></i> Loaded Sources</h3>
+                                    <button id="btn-clear-db" class="btn btn-danger btn-xs">
+                                        <i data-lucide="trash-2"></i> Clear Database
+                                    </button>
+                                </div>
+                                <div class="files-list-wrapper">
+                                    <ul id="ingested-files-list" class="files-list">
+                                        <li class="file-empty-state">
+                                            <i data-lucide="database"></i>
+                                            <p>No documents indexed yet.</p>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Log Terminal Console -->
+                        <div class="card console-card mt-4">
+                            <div class="card-header">
+                                <h3><i data-lucide="terminal"></i> System Processing Logs</h3>
+                                <button id="btn-clear-console" class="btn-icon-text">
+                                    <i data-lucide="refresh-cw"></i> Clear Logs
+                                </button>
+                            </div>
+                            <div class="console-body" id="system-logs-console">
+                                <div class="console-line system-line">[SYSTEM] Hybrid RAG System Initialized. Ready for configuration.</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for Detailed Chunk Inspection -->
+    <div id="chunk-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><span id="modal-rank-badge">#1</span> Chunk Details</h3>
+                <button class="btn-close-modal" id="btn-close-modal-x"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-stats-grid">
+                    <div class="modal-stat">
+                        <span class="m-label">Semantic Rank</span>
+                        <span class="m-val" id="modal-semantic-rank">-</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="m-label">Keyword Rank</span>
+                        <span class="m-val" id="modal-keyword-rank">-</span>
+                    </div>
+                    <div class="modal-stat font-highlight">
+                        <span class="m-label">Combined RRF Score</span>
+                        <span class="m-val" id="modal-rrf-score">-</span>
+                    </div>
+                    <div class="modal-stat">
+                        <span class="m-label">Source Document</span>
+                        <span class="m-val" id="modal-source">-</span>
+                    </div>
+                </div>
+                <div class="modal-content-wrapper">
+                    <h4>Chunk Markdown Content</h4>
+                    <pre><code id="modal-chunk-content" class="monospace-text"></code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
