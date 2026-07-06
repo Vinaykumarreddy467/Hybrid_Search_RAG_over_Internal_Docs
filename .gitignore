@@ -26,3 +26,6 @@ Thumbs.db
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Screenshots / test artifacts
+screenshot/
