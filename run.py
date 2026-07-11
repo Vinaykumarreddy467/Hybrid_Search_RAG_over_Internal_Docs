@@ -1,6 +1,21 @@
 #!/usr/bin/env python3
 import os
+import socket
 import sys
+
+
+def get_available_port(start_port=8000, host="127.0.0.1"):
+    """Return the first free port starting from start_port."""
+    port = start_port
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind((host, port))
+                return port
+            except OSError:
+                port += 1
+
 
 def verify_dependencies():
     print("=" * 60)
@@ -50,13 +65,15 @@ if __name__ == "__main__":
     verify_dependencies()
     
     import uvicorn
-    
-    print("Starting server on http://localhost:8000 ...")
+
+    port = get_available_port(8000)
+
+    print(f"Starting server on http://localhost:{port} ...")
+
     print("Press Ctrl+C to stop the application server.\n")
-    
+
     try:
-        uvicorn.run("backend.main:app", host="127.0.0.1", port=8000, reload=True)
-    except KeyboardInterrupt:
+        uvicorn.run("backend.main:app", host="127.0.0.1", port=port, reload=True)
         print("\nServer stopped. Goodbye!")
     except Exception as e:
         print(f"\n[ERROR] Failed to start uvicorn: {e}")

@@ -17,7 +17,7 @@ class HFInferenceEmbeddings(Embeddings):
     def __init__(self, api_key: str, model_name: str):
         self.api_key = api_key
         self.model_name = model_name
-        self.client = InferenceClient(provider="scaleway", api_key=api_key)
+        self.client = InferenceClient(api_key=api_key)
 
     def embed_documents(self, texts):
         try:
